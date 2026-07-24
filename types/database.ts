@@ -104,6 +104,14 @@ export interface Database {
         Args: { p_article_id: string; p_ip_address: string }
         Returns: boolean
       }
+      platform_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: { total_articles: number; total_authors: number; total_earned: number }[]
+      }
+      author_bylines: {
+        Args: { p_author_ids: string[] }
+        Returns: { id: string; email: string }[]
+      }
     }
   }
 }

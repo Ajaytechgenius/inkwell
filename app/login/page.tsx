@@ -1,12 +1,14 @@
 'use client'
 
 import { useState, useTransition, type FormEvent } from 'react'
+import Link from 'next/link'
 import { signIn, signUp } from '@/lib/actions/auth'
 
 export default function LoginPage() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [agreedToTerms, setAgreedToTerms] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -16,8 +18,8 @@ export default function LoginPage() {
     setError(null)
     setMessage(null)
     startTransition(async () => {
-      const action = mode === 'signin' ? signIn : signUp
-      const result = await action({ email, password })
+      const result =
+        mode === 'signin' ? await signIn({ email, password }) : await signUp({ email, password, agreedToTerms })
       if (result?.error) setError(result.error)
       else if (result?.message) setMessage(result.message)
     })
@@ -67,9 +69,31 @@ export default function LoginPage() {
           {error && <p className="text-sm text-red-600">{error}</p>}
           {message && <p className="text-sm text-ledger">{message}</p>}
 
+          {mode === 'signup' && (
+            <label className="flex items-start gap-2 text-sm text-ink-700">
+              <input
+                type="checkbox"
+                checked={agreedToTerms}
+                onChange={(e) => setAgreedToTerms(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-line text-ledger focus:ring-ledger/40"
+              />
+              <span>
+                I agree to the{' '}
+                <Link href="/terms" target="_blank" className="underline hover:text-ledger">
+                  Terms of Service
+                </Link>{' '}
+                and{' '}
+                <Link href="/privacy" target="_blank" className="underline hover:text-ledger">
+                  Privacy Policy
+                </Link>
+                .
+              </span>
+            </label>
+          )}
+
           <button
             type="submit"
-            disabled={isPending}
+            disabled={isPending || (mode === 'signup' && !agreedToTerms)}
             className="w-full rounded-lg bg-ink-950 py-2.5 text-sm font-semibold text-paper hover:bg-ink-700 disabled:opacity-50"
           >
             {isPending ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}

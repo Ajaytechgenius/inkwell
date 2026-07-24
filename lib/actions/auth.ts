@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 
-type Credentials = { email: string; password: string }
+type Credentials = { email: string; password: string; agreedToTerms?: boolean }
 type AuthResult = { error?: string; message?: string }
 
 export async function signIn({ email, password }: Credentials): Promise<AuthResult | undefined> {
@@ -13,7 +13,10 @@ export async function signIn({ email, password }: Credentials): Promise<AuthResu
   redirect('/dashboard')
 }
 
-export async function signUp({ email, password }: Credentials): Promise<AuthResult> {
+export async function signUp({ email, password, agreedToTerms }: Credentials): Promise<AuthResult> {
+  if (!agreedToTerms) {
+    return { error: 'You need to agree to the Terms of Service and Privacy Policy to create an account.' }
+  }
   const supabase = await createClient()
   const { error } = await supabase.auth.signUp({ email, password })
   if (error) return { error: error.message }

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Newsreader, Manrope } from 'next/font/google'
 import { createClient } from '@/lib/supabase/server'
 import Navbar from '@/components/Navbar'
+import Footer from '@/components/Footer'
 import './globals.css'
 
 const newsreader = Newsreader({
@@ -13,6 +14,7 @@ const newsreader = Newsreader({
 const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope' })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   title: { default: 'Inkwell — every read pays the writer', template: '%s · Inkwell' },
   description: 'A multi-author blog that shares ad-free, per-view revenue directly with its writers.',
 }
@@ -34,6 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen bg-paper font-sans text-ink-950 antialiased">
         <Navbar user={user ? { email: user.email!, role } : null} />
         <main>{children}</main>
+        <Footer />
       </body>
     </html>
   )

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import type { JSONContent } from '@tiptap/core'
 import { createClient } from '@/lib/supabase/server'
 import { articleJSONToSafeHTML } from '@/lib/tiptap-extensions'
+import { formatAuthorName } from '@/lib/utils'
 import { publishArticle, rejectArticle } from './actions'
 
 export default async function AdminPage() {
@@ -38,7 +39,7 @@ export default async function AdminPage() {
                   <div>
                     <h2 className="font-display text-lg text-ink-950">{article.title}</h2>
                     <p className="mt-1 text-sm text-ink-500">
-                      {authorEmail ?? 'Unknown author'} · submitted{' '}
+                      {formatAuthorName(authorEmail)} · submitted{' '}
                       {new Date(article.created_at).toLocaleDateString()}
                     </p>
                   </div>

@@ -1,8 +1,12 @@
 import { notFound } from 'next/navigation'
+import Link from 'next/link'
 import type { Metadata } from 'next'
 import type { JSONContent } from '@tiptap/core'
 import { createClient } from '@/lib/supabase/server'
 import { articleJSONToSafeHTML } from '@/lib/tiptap-extensions'
+import { resolveAuthorEmails } from '@/lib/authors'
+import { extractExcerpt, formatAuthorName } from '@/lib/utils'
+import ReadingProgress from '@/components/gsap/ReadingProgress'
 import ViewTracker from './ViewTracker'
 
 export const revalidate = 60 // ISR — re-check for edits/republishes every 60s
@@ -11,11 +15,14 @@ async function getPublishedArticle(slug: string) {
   const supabase = await createClient()
   const { data: article } = await supabase
     .from('articles')
-    .select('id, title, content, published_at, author:users!articles_author_id_fkey(email)')
+    .select('id, title, content, author_id, published_at')
     .eq('slug', slug)
     .eq('status', 'published')
     .single()
-  return article
+  if (!article) return null
+
+  const authorEmails = await resolveAuthorEmails(supabase, [article.author_id])
+  return { ...article, authorEmail: authorEmails.get(article.author_id) }
 }
 
 export async function generateMetadata({
@@ -26,7 +33,12 @@ export async function generateMetadata({
   const { slug } = await params
   const article = await getPublishedArticle(slug)
   if (!article) return { title: 'Article not found' }
-  return { title: article.title, openGraph: { title: article.title, type: 'article' } }
+  const description = extractExcerpt(article.content as JSONContent)
+  return {
+    title: article.title,
+    description,
+    openGraph: { title: article.title, description, type: 'article' },
+  }
 }
 
 export default async function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -35,15 +47,17 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   if (!article) notFound()
 
   const html = articleJSONToSafeHTML(article.content as JSONContent)
-  const authorEmail = (article.author as unknown as { email: string } | null)?.email
 
   return (
-    <article className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
+    <article id="article-content" className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
+      <ReadingProgress targetId="article-content" />
       <ViewTracker articleId={article.id} />
 
       <h1 className="font-display text-3xl leading-tight text-ink-950 sm:text-4xl">{article.title}</h1>
       <div className="mt-3 flex items-center gap-2 text-sm text-ink-500">
-        <span>{authorEmail ?? 'Staff Writer'}</span>
+        <Link href={`/authors/${article.author_id}`} className="font-medium text-ink-700 hover:text-ledger">
+          {formatAuthorName(article.authorEmail)}
+        </Link>
         {article.published_at && (
           <>
             <span>·</span>

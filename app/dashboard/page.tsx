@@ -110,6 +110,12 @@ export default async function DashboardPage() {
           )}
         </div>
       </div>
+
+      <div className="mt-14 border-t border-line pt-6">
+        <Link href="/dashboard/delete-account" className="text-sm text-ink-500 hover:text-red-600">
+          Delete my account
+        </Link>
+      </div>
     </div>
   )
 }
