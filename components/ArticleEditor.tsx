@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState, useTransition } from 'react'
+import { useCallback, useRef, useState, useTransition } from 'react'
 import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import {
   Bold,
@@ -12,29 +12,44 @@ import {
   ListOrdered,
   Code2,
   Link2,
+  ImagePlus,
 } from 'lucide-react'
 import type { JSONContent } from '@tiptap/core'
 import { getEditorExtensions } from '@/lib/tiptap-extensions'
+import { uploadMedia } from '@/lib/uploadMedia'
 
 type SaveResult = { error?: string } | void
 
 type ArticleEditorProps = {
+  userId: string
   initialTitle?: string
   initialContent?: JSONContent | null
-  onSaveDraft: (data: { title: string; content: JSONContent }) => Promise<SaveResult>
-  onSubmitForReview?: (data: { title: string; content: JSONContent }) => Promise<SaveResult>
+  initialCategoryId?: string | null
+  categories: { id: string; name: string }[]
+  onSaveDraft: (data: { title: string; content: JSONContent; categoryId: string | null }) => Promise<SaveResult>
+  onSubmitForReview?: (data: {
+    title: string
+    content: JSONContent
+    categoryId: string | null
+  }) => Promise<SaveResult>
   submitLabel?: string
 }
 
 export default function ArticleEditor({
+  userId,
   initialTitle = '',
   initialContent = null,
+  initialCategoryId = null,
+  categories,
   onSaveDraft,
   onSubmitForReview,
   submitLabel = 'Submit for review',
 }: ArticleEditorProps) {
   const [title, setTitle] = useState(initialTitle)
+  const [categoryId, setCategoryId] = useState<string | null>(initialCategoryId)
   const [isPending, startTransition] = useTransition()
+  const [isUploadingImage, setIsUploadingImage] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [linkMenuOpen, setLinkMenuOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
@@ -68,12 +83,33 @@ export default function ArticleEditor({
     setLinkUrl('')
   }, [editor, linkUrl])
 
+  const handleImageSelected = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0]
+      e.target.value = '' // allow re-selecting the same file later
+      if (!file || !editor) return
+
+      setIsUploadingImage(true)
+      const result = await uploadMedia(file, userId)
+      setIsUploadingImage(false)
+
+      if (result.error) {
+        setStatusMessage(result.error)
+        return
+      }
+      if (result.url) {
+        editor.chain().focus().setImage({ src: result.url }).run()
+      }
+    },
+    [editor, userId]
+  )
+
   if (!editor) return null
 
   const runSave = (action: typeof onSaveDraft) => {
     setStatusMessage(null)
     startTransition(async () => {
-      const result = await action({ title, content: editor.getJSON() })
+      const result = await action({ title, content: editor.getJSON(), categoryId })
       setStatusMessage(result?.error ?? 'Draft saved.')
     })
   }
@@ -87,12 +123,39 @@ export default function ArticleEditor({
         className="w-full border-b border-line px-5 py-4 font-display text-2xl font-medium text-ink-950 placeholder:text-ink-500/40 focus:outline-none"
       />
 
+      <div className="border-b border-line px-5 py-3">
+        <label className="text-xs font-medium text-ink-500">
+          Category{' '}
+          <select
+            value={categoryId ?? ''}
+            onChange={(e) => setCategoryId(e.target.value || null)}
+            className="ml-2 rounded-md border border-line bg-surface px-2 py-1 text-sm text-ink-950 focus:outline-none focus:ring-2 focus:ring-ledger/40"
+          >
+            <option value="">None</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       <Toolbar
         editor={editor}
+        isUploadingImage={isUploadingImage}
         onToggleLinkMenu={() => {
           setLinkUrl(editor.getAttributes('link').href || '')
           setLinkMenuOpen((open) => !open)
         }}
+        onInsertImage={() => fileInputRef.current?.click()}
+      />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        onChange={handleImageSelected}
+        className="hidden"
       />
 
       {linkMenuOpen && (
@@ -152,9 +215,13 @@ export default function ArticleEditor({
 function Toolbar({
   editor,
   onToggleLinkMenu,
+  onInsertImage,
+  isUploadingImage,
 }: {
   editor: Editor
   onToggleLinkMenu: () => void
+  onInsertImage: () => void
+  isUploadingImage: boolean
 }) {
   const buttons: Array<{
     label: string
@@ -216,6 +283,12 @@ function Toolbar({
       active: editor.isActive('link'),
       onClick: onToggleLinkMenu,
     },
+    {
+      label: isUploadingImage ? 'Uploading…' : 'Insert image',
+      icon: ImagePlus,
+      active: false,
+      onClick: onInsertImage,
+    },
   ]
 
   return (
@@ -227,8 +300,9 @@ function Toolbar({
           title={label}
           aria-label={label}
           aria-pressed={active}
+          disabled={label === 'Uploading…'}
           onClick={onClick}
-          className={`rounded-md p-2 transition ${
+          className={`rounded-md p-2 transition disabled:opacity-40 ${
             active ? 'bg-ink-950 text-paper' : 'text-ink-700 hover:bg-line/60'
           }`}
         >

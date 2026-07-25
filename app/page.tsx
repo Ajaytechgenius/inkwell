@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { resolveAuthorEmails } from '@/lib/authors'
 import { estimateReadingTime, extractExcerpt, formatAuthorName, formatCurrency } from '@/lib/utils'
 import ArticleCover from '@/components/ArticleCover'
+import CategoryBadge from '@/components/CategoryBadge'
 import HeroReveal from '@/components/gsap/HeroReveal'
 import RevealGroup from '@/components/gsap/RevealGroup'
 import type { JSONContent } from '@tiptap/core'
@@ -17,6 +18,11 @@ type ArticleRow = {
   content: JSONContent
   author_id: string
   published_at: string | null
+  category: { name: string; slug: string } | { name: string; slug: string }[] | null
+}
+
+function categoryOf(category: ArticleRow['category']) {
+  return Array.isArray(category) ? category[0] : category
 }
 
 export default async function HomePage({
@@ -37,7 +43,9 @@ export default async function HomePage({
 
   let articlesQuery = supabase
     .from('articles')
-    .select('id, title, slug, content, author_id, published_at', { count: 'exact' })
+    .select('id, title, slug, content, author_id, published_at, category:categories(name, slug)', {
+      count: 'exact',
+    })
     .eq('status', 'published')
     .order('published_at', { ascending: false })
     .range(from, to)
@@ -110,7 +118,15 @@ export default async function HomePage({
         {/* Featured article */}
         {featured && (
           <section className="mt-14">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-ledger">Latest</p>
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ledger">Latest</p>
+              {categoryOf(featured.category) && (
+                <CategoryBadge
+                  slug={categoryOf(featured.category)!.slug}
+                  name={categoryOf(featured.category)!.name}
+                />
+              )}
+            </div>
             <Link
               href={`/${featured.slug}`}
               className="reveal-item group grid gap-5 sm:grid-cols-2 sm:items-center"
@@ -142,23 +158,37 @@ export default async function HomePage({
               <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-500">More stories</p>
             )}
             <div className="grid gap-6 sm:grid-cols-2">
-              {rest.map((article) => (
-                <Link key={article.id} href={`/${article.slug}`} className="reveal-item group block">
-                  <ArticleCover
-                    seed={article.id}
-                    title={article.title}
-                    className="aspect-[5/3] w-full rounded-xl"
-                  />
-                  <h3 className="mt-3 font-display text-xl text-ink-950 group-hover:text-ledger-dark">
-                    {article.title}
-                  </h3>
-                  <p className="mt-1 text-sm text-ink-500">
-                    {formatAuthorName(authorEmails.get(article.author_id))} ·{' '}
-                    {estimateReadingTime(article.content)} min read
-                    {article.published_at && ` · ${new Date(article.published_at).toLocaleDateString()}`}
-                  </p>
-                </Link>
-              ))}
+              {rest.map((article) => {
+                const cat = categoryOf(article.category)
+                return (
+                  <div key={article.id} className="reveal-item group">
+                    <div className="relative">
+                      <Link href={`/${article.slug}`}>
+                        <ArticleCover
+                          seed={article.id}
+                          title={article.title}
+                          className="aspect-[5/3] w-full rounded-xl"
+                        />
+                      </Link>
+                      {cat && (
+                        <div className="absolute left-2 top-2">
+                          <CategoryBadge slug={cat.slug} name={cat.name} />
+                        </div>
+                      )}
+                    </div>
+                    <Link href={`/${article.slug}`} className="block">
+                      <h3 className="mt-3 font-display text-xl text-ink-950 group-hover:text-ledger-dark">
+                        {article.title}
+                      </h3>
+                      <p className="mt-1 text-sm text-ink-500">
+                        {formatAuthorName(authorEmails.get(article.author_id))} ·{' '}
+                        {estimateReadingTime(article.content)} min read
+                        {article.published_at && ` · ${new Date(article.published_at).toLocaleDateString()}`}
+                      </p>
+                    </Link>
+                  </div>
+                )
+              })}
             </div>
           </section>
         )}

@@ -3,6 +3,7 @@ import { Newsreader, Manrope } from 'next/font/google'
 import { createClient } from '@/lib/supabase/server'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
+import NewsletterPopup from '@/components/NewsletterPopup'
 import './globals.css'
 
 const newsreader = Newsreader({
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Navbar user={user ? { email: user.email!, role } : null} />
         <main>{children}</main>
         <Footer />
+        <NewsletterPopup />
       </body>
     </html>
   )

@@ -43,6 +43,7 @@ export interface Database {
           content: Record<string, unknown>
           slug: string
           status: ArticleStatus
+          category_id: string | null
           created_at: string
           updated_at: string
           published_at: string | null
@@ -54,6 +55,7 @@ export interface Database {
           content?: Record<string, unknown>
           slug: string
           status?: ArticleStatus
+          category_id?: string | null
           created_at?: string
           updated_at?: string
           published_at?: string | null
@@ -63,6 +65,57 @@ export interface Database {
           {
             foreignKeyName: 'articles_author_id_fkey'
             columns: ['author_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'articles_category_id_fkey'
+            columns: ['category_id']
+            isOneToOne: false
+            referencedRelation: 'categories'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      categories: {
+        Row: { id: string; name: string; slug: string }
+        Insert: { id?: string; name: string; slug: string }
+        Update: Partial<Database['public']['Tables']['categories']['Insert']>
+        Relationships: []
+      }
+      subscribers: {
+        Row: { id: string; email: string; created_at: string }
+        Insert: { id?: string; email: string; created_at?: string }
+        Update: Partial<Database['public']['Tables']['subscribers']['Insert']>
+        Relationships: []
+      }
+      media: {
+        Row: {
+          id: string
+          storage_path: string
+          url: string
+          filename: string
+          alt_text: string | null
+          tags: string[]
+          uploaded_by: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          storage_path: string
+          url: string
+          filename: string
+          alt_text?: string | null
+          tags?: string[]
+          uploaded_by: string
+          created_at?: string
+        }
+        Update: Partial<Database['public']['Tables']['media']['Insert']>
+        Relationships: [
+          {
+            foreignKeyName: 'media_uploaded_by_fkey'
+            columns: ['uploaded_by']
             isOneToOne: false
             referencedRelation: 'users'
             referencedColumns: ['id']

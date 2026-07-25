@@ -1,14 +1,24 @@
+import { createClient } from '@/lib/supabase/server'
+import { redirect } from 'next/navigation'
 import ArticleEditor from '@/components/ArticleEditor'
 import { createArticle } from '../actions'
 import type { JSONContent } from '@tiptap/core'
 
-export default function NewArticlePage() {
-  async function saveDraft(data: { title: string; content: JSONContent }) {
+export default async function NewArticlePage() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+
+  const { data: categories } = await supabase.from('categories').select('id, name').order('name')
+
+  async function saveDraft(data: { title: string; content: JSONContent; categoryId: string | null }) {
     'use server'
     return createArticle(data, false)
   }
 
-  async function submitForReview(data: { title: string; content: JSONContent }) {
+  async function submitForReview(data: { title: string; content: JSONContent; categoryId: string | null }) {
     'use server'
     return createArticle(data, true)
   }
@@ -20,7 +30,12 @@ export default function NewArticlePage() {
         Save a draft any time, or submit straight for review when it's ready.
       </p>
       <div className="mt-6">
-        <ArticleEditor onSaveDraft={saveDraft} onSubmitForReview={submitForReview} />
+        <ArticleEditor
+          userId={user.id}
+          categories={categories ?? []}
+          onSaveDraft={saveDraft}
+          onSubmitForReview={submitForReview}
+        />
       </div>
     </div>
   )

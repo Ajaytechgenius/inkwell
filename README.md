@@ -86,6 +86,28 @@ have caught:
    anonymous role correctly resolves the byline of a published article, and
    an author with only unpublished drafts still isn't leaked.
 
+Two smaller ones caught the same way (build first, trust nothing) when the
+media library was added: a `tiptap` peer-dependency mismatch that made
+`npm install` fail outright (all `@tiptap/*` packages need to move in
+lockstep — `package.json` now pins them consistently), and the same
+"a Server Action used directly as `<form action>` can't return a value"
+mistake as the account-deletion bug above, this time in `deleteMedia`.
+
+## Troubleshooting: "Cannot convert argument to a ByteString..." on signup
+
+This is a browser error (not a bug in this codebase — confirmed by grepping
+the entire project for the offending character and for any manual
+header-setting code; neither exists here) that fires when an HTTP header
+ends up containing a character outside Latin-1. It's specific to signup and
+nothing else, which points at **Supabase Dashboard → Authentication → URL
+Configuration → Site URL / Redirect URLs** — that's the one thing signup
+touches that sign-in and normal page loads don't. Check that field for
+stray characters (an arrow, extra whitespace, anything copy-pasted
+alongside the real URL) and replace it with a clean, plain URL. Also
+double-check your Vercel environment variable values the same way — re-type
+or carefully re-select just the value, not any surrounding text, when
+copying from documentation or chat.
+
 ## Deploy (GitHub → Vercel)
 
 1. Push this repo to GitHub (`.gitignore` already keeps `node_modules`,
@@ -106,6 +128,14 @@ have caught:
    URL** and **Redirect URLs** to your real domain — otherwise signup
    confirmation emails will link back to `localhost`.
 5. Deploy. Every push to your default branch redeploys automatically.
+6. **Using your own domain (e.g. ajaybuilds.in)?** A blog needs its own
+   subdomain rather than living at the root of an existing portfolio site —
+   trying to serve two different apps from one root domain isn't something
+   Vercel/DNS can do cleanly. In Vercel: **Project → Settings → Domains**,
+   add something like `blog.ajaybuilds.in`, then add the CNAME record it
+   gives you at whichever registrar/DNS host manages `ajaybuilds.in`. Once
+   that's live, update `NEXT_PUBLIC_SITE_URL` to the real subdomain and
+   redeploy, and update Supabase's Site URL/Redirect URLs to match.
 
 ## How the pieces fit together
 
@@ -146,6 +176,22 @@ have caught:
   existing RLS, no new backend needed for that half). An author with zero
   published articles 404s rather than showing an empty profile, so the
   existence of an unpublished account is never confirmable from the URL.
+- **`categories`** — a plain, curated (not user-generated) lookup table,
+  publicly readable by design (`using (true)`), so `articles.select('...,
+  category:categories(name, slug)')` works as a normal embed everywhere —
+  unlike the `users` embed, this one was never subject to the RLS bug
+  described above, since categories were built to be public from the start.
+  `/category/[slug]` lists an individual category's published articles.
+  Seeded with five defaults; add more via the SQL editor, there's no
+  management UI yet.
+- **`subscribers` / `NewsletterPopup`** — capture-only. It stores an email
+  address; it does not send anything, because no email-sending service is
+  connected. The table has no SELECT policy at all for anon/authenticated,
+  so the list can't be read back through the same public API key — export it
+  from the SQL editor yourself when you actually connect a sending service.
+  The popup itself is a bottom-corner banner, not a blocking modal — shown
+  once after a delay, remembers dismissal/subscription via `localStorage`,
+  and never appears on `/dashboard`, `/admin`, or `/login`.
 - **`lib/coverArt.ts` / `components/ArticleCover.tsx`** — deterministic
   generative cover art (gradient + motif, hashed from the article id) instead
   of requiring image uploads or Supabase Storage setup. Same article always
@@ -166,6 +212,20 @@ have caught:
   below. Short version: accurate description of what this specific codebase
   does, backed by a real deletion feature, not just a document making a
   promise the code doesn't keep.
+- **Media library** (`/admin/media`, image upload in the article editor) —
+  images upload directly from the browser to Supabase Storage (not through
+  the Next.js server, so there's no server body-size limit to worry about),
+  get recorded in a `media` table for tagging/management, and the admin page
+  lets you tag or delete anything, from any author. RLS on `public.media`
+  itself is verified the same way as everything else in this project — a
+  stranger sees and can change nothing, an owner sees only their own
+  uploads, an admin sees and can tag/delete all of it. The Storage bucket
+  policies (`storage.objects`/`storage.buckets`) are the **one exception**
+  to "verified against real Postgres" in this whole project — that schema is
+  part of Supabase's Storage service, not vanilla Postgres, so I could only
+  validate it syntactically, not test the actual access-control behavior.
+  Test it for real after setup: upload as one account, confirm a different
+  non-admin account genuinely can't delete it.
 
 ## On the legal pages — read this before you launch
 

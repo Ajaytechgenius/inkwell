@@ -1,5 +1,6 @@
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
+import Image from '@tiptap/extension-image'
 import Placeholder from '@tiptap/extension-placeholder'
 import { generateHTML } from '@tiptap/html'
 import DOMPurify from 'isomorphic-dompurify'
@@ -57,6 +58,12 @@ function createSponsoredLinkExtension() {
 }
 
 /** Extensions for the live, editable editor (components/ArticleEditor.tsx). */
+function createImageExtension() {
+  return Image.configure({
+    HTMLAttributes: { class: 'rounded-xl' },
+  })
+}
+
 export function getEditorExtensions(placeholder = 'Start writing your article…') {
   return [
     // Tiptap 3's StarterKit bundles its own Link extension — disable it so
@@ -66,6 +73,7 @@ export function getEditorExtensions(placeholder = 'Start writing your article…
       heading: { levels: [2, 3, 4] },
     }),
     createSponsoredLinkExtension(),
+    createImageExtension(),
     Placeholder.configure({ placeholder }),
   ]
 }
@@ -80,6 +88,7 @@ export function articleJSONToSafeHTML(json: JSONContent): string {
   const html = generateHTML(json, [
     StarterKit.configure({ link: false, heading: { levels: [2, 3, 4] } }),
     createSponsoredLinkExtension(),
+    createImageExtension(),
   ])
   return DOMPurify.sanitize(html, { ADD_ATTR: ['target', 'rel'] })
 }

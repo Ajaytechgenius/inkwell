@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import type { JSONContent } from '@tiptap/core'
 import { createClient } from '@/lib/supabase/server'
 import { articleJSONToSafeHTML } from '@/lib/tiptap-extensions'
@@ -24,10 +25,17 @@ export default async function AdminPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <h1 className="font-display text-3xl text-ink-950">Pending review</h1>
-      <p className="mt-1 text-sm text-ink-500">
-        {pending?.length ?? 0} article{pending?.length === 1 ? '' : 's'} awaiting a decision.
-      </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="font-display text-3xl text-ink-950">Pending review</h1>
+          <p className="mt-1 text-sm text-ink-500">
+            {pending?.length ?? 0} article{pending?.length === 1 ? '' : 's'} awaiting a decision.
+          </p>
+        </div>
+        <Link href="/admin/media" className="text-sm font-medium text-ink-700 hover:text-ledger">
+          Media library →
+        </Link>
+      </div>
 
       <div className="mt-8 space-y-6">
         {pending?.length ? (

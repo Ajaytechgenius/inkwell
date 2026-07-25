@@ -7,6 +7,7 @@ import { articleJSONToSafeHTML } from '@/lib/tiptap-extensions'
 import { resolveAuthorEmails } from '@/lib/authors'
 import { extractExcerpt, formatAuthorName } from '@/lib/utils'
 import ReadingProgress from '@/components/gsap/ReadingProgress'
+import CategoryBadge from '@/components/CategoryBadge'
 import ViewTracker from './ViewTracker'
 
 export const revalidate = 60 // ISR — re-check for edits/republishes every 60s
@@ -15,7 +16,7 @@ async function getPublishedArticle(slug: string) {
   const supabase = await createClient()
   const { data: article } = await supabase
     .from('articles')
-    .select('id, title, content, author_id, published_at')
+    .select('id, title, content, author_id, published_at, category:categories(name, slug)')
     .eq('slug', slug)
     .eq('status', 'published')
     .single()
@@ -47,11 +48,18 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   if (!article) notFound()
 
   const html = articleJSONToSafeHTML(article.content as JSONContent)
+  const category = Array.isArray(article.category) ? article.category[0] : article.category
 
   return (
     <article id="article-content" className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
       <ReadingProgress targetId="article-content" />
       <ViewTracker articleId={article.id} />
+
+      {category && (
+        <div className="mb-3">
+          <CategoryBadge slug={category.slug} name={category.name} />
+        </div>
+      )}
 
       <h1 className="font-display text-3xl leading-tight text-ink-950 sm:text-4xl">{article.title}</h1>
       <div className="mt-3 flex items-center gap-2 text-sm text-ink-500">

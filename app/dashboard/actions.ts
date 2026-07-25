@@ -6,7 +6,7 @@ import type { JSONContent } from '@tiptap/core'
 import { createClient } from '@/lib/supabase/server'
 import { slugify } from '@/lib/utils'
 
-type ArticlePayload = { title: string; content: JSONContent }
+type ArticlePayload = { title: string; content: JSONContent; categoryId?: string | null }
 type ActionResult = { error?: string } | undefined
 
 async function requireAuthor() {
@@ -54,6 +54,7 @@ export async function createArticle(payload: ArticlePayload, submit = false): Pr
       content: payload.content as never,
       slug,
       status: submit ? 'pending' : 'draft',
+      category_id: payload.categoryId ?? null,
     })
     .select('id')
     .single()
@@ -91,6 +92,7 @@ export async function updateArticle(
       content: payload.content as never,
       slug,
       status: submit ? 'pending' : existing.status,
+      category_id: payload.categoryId ?? null,
     })
     .eq('id', articleId)
 
